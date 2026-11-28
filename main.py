@@ -1,4 +1,5 @@
 import time
+import pwinput
 from datetime import datetime
 
 class BankAccount:
@@ -9,6 +10,8 @@ class BankAccount:
         self.pin = pin
         self.transactions =[]
         self._txn_counter = 1000
+        self.daily_withdraw = 0
+        self.daily_limit = 100000
 
 
         if balance>0:
@@ -43,11 +46,30 @@ class BankAccount:
             return False ,"Invalid Amount" ,None
         if amount>self.balance:
             return False,"Insufficient Balance.", None
+        if self.daily_withdraw +amount > self.daily_limit:
+            return False,f"Exceeds daily limit of LKR {self.DAILY_LIMIT:,.0f}.", None
         else:
+            self.daily_withdraw+=amount
             self.balance-=amount
             record = self._record_transaction("WITHDRAWAL", amount)
             return True, "Withdrawal successful.", record
 
+        
+    def transfer(self,target_account,amount):
+        if target_account.account_number == self.account_number:
+            return False,"Invalid transfer.",None
+        if amount<=0:
+            return False,"Invalid Amount",None
+        if amount>self.balance:
+            return False,"Insufficient balance",None
+
+        self.balance-= amount
+        record = self._record_transaction(f"TO {target_account.account_number}", amount)
+
+        target_account.balance += amount
+        target_account._record_transaction(f"FROM {self.account_number}", amount)
+
+        return True, f"Transferred to {target_account.name}.", record
 
 accounts = {
     "12345678": BankAccount("12345678", "Amila", 25000, "1234"),
@@ -184,7 +206,7 @@ class UserInterface:
             print(f" {'Date & Time':<19} {'Type':<10} {'Amount':>11} {'Balance':>11}")
             print("-" * self.WIDTH)
             for txn in self.account.transactions:
-                sign = "-" if txn["type"] == "WITHDRAWAL" else "+"
+                sign = "-" if txn["type"].startswith(("WITHDRAWAL", "TO ")) else "+"
                 amount = f"{sign}{txn['amount']:,.0f}"
                 balance = f"{txn['balance']:,.0f}"
                 print(f" {txn['time']:<19} {txn['type']:<10} {amount:>11} {balance:>11}")
@@ -245,7 +267,7 @@ def login():
             continue
 
         account = accounts[account_number]
-        entered_pin = input(" Enter your 4-digit PIN: ").strip()
+        entered_pin = pwinput.pwinput(" Enter your 4-digit PIN: ",mask="*").strip()
 
         if account.verify_pin(entered_pin):
             print("\n Account verified successfully.")
