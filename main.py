@@ -1,13 +1,6 @@
 import time
 from datetime import datetime
 
-
-accounts = {
-    "12345678": BankAccount("12345678", "Amila", 25000, "1234"),
-    "87654321": BankAccount("87654321", "Kamal", 50000, "5678"),
-    "11223344": BankAccount("11223344", "Nimal", 75000, "9876"),
-    "55667788": BankAccount("55667788", "Saman", 100000, "2468")
-}
 class BankAccount:
     def __init__(self,account_number,name,balance=0,pin="1234"):
         self.account_number = account_number
@@ -56,15 +49,181 @@ class BankAccount:
             return True, "Withdrawal successful.", record
 
 
+accounts = {
+    "12345678": BankAccount("12345678", "Amila", 25000, "1234"),
+    "87654321": BankAccount("87654321", "Kamal", 50000, "5678"),
+    "11223344": BankAccount("11223344", "Nimal", 75000, "9876"),
+    "55667788": BankAccount("55667788", "Saman", 100000, "2468")
+}
+
+class UserInterface:
+
+    WIDTH = 56
+
+    def __init__(self,account):
+        self.account= account
+
+    def _current_time(self):
+        return datetime.now().strftime("%d %b %Y | %I:%M:%S %p")
+
+    def _print_header(self, title):
+        print("\n" + "=" * self.WIDTH)
+        print(f"{'🏦  CITY NATIONAL ATM':^{self.WIDTH}}")
+        print(f"{self._current_time():^{self.WIDTH}}")
+        print("-" * self.WIDTH)
+        print(f"{title:^{self.WIDTH}}")
+        print("=" * self.WIDTH)
 
 
+    def _animate_process(self,label):
+        print()
+        for step in range(1,11):
+            bar = "█" * step + "░" * (10 - step)
+            print(f"\r {label:<26} [{bar}] {step * 10}%", end="", flush=True)
+            time.sleep(0.12)
+        print("\n")
 
+    def _pause(self):
+        input(" Press [Enter] to return to the main menu...")
 
+# TRANSACTION RECEIPT 
 
+    def _print_receipt(self, record, message):
+        print("-" * self.WIDTH)
+        print(f"{'OFFICIAL TRANSACTION RECEIPT':^{self.WIDTH}}")
+        print("-" * self.WIDTH)
+        print(f" Reference      : {record['ref']}")
+        print(f" Date & Time    : {record['time']}")
+        print(f" Account Number : {self.account.account_number}")
+        print(f" Account Holder : {self.account.name}")
+        print(f" Transaction    : {record['type']}")
+        print(f" Amount         : LKR {record['amount']:,.2f}")
+        print(f" Status         : {message}")
+        print("-" * self.WIDTH)
+        print(f" Available Bal. : LKR {record['balance']:,.2f}")
+        print("=" * self.WIDTH + "\n")
 
+    # DEPOSIT
 
+    def depositUI(self):
+        self._print_header("CASH DEPOSIT")
+        try:
+            amount = float(input(" Enter deposit amount: LKR "))
+            self._animate_process("Counting & verifying cash")
 
+            success, message, record = self.account.deposit(amount)
+            if success:
+                self._print_receipt(record, message)
+            else:
+                print(f"\n [!] Error: {message}\n")
+        except ValueError:
+            print("\n [!] Invalid amount. Enter numbers only.\n")
+        self._pause()
 
+    # WITHDRAWAL
+
+    def withdrawUI(self):
+        self._print_header("CASH WITHDRAWAL")
+        print(" [1] LKR 1,000.00       [4] LKR 10,000.00")
+        print(" [2] LKR 2,000.00       [5] Custom Amount")
+        print(" [3] LKR 5,000.00       [0] Cancel")
+        print("-" * self.WIDTH)
+
+        quick_amounts = {
+            "1": 1000.0,
+            "2": 2000.0,
+            "3": 5000.0,
+            "4": 10000.0,
+        }
+
+        choice = input(" Choose an option: ").strip()
+        if choice == "0":
+            print("\n [i] Withdrawal cancelled.\n")
+            return
+
+        try:
+            if choice in quick_amounts:
+                amount = quick_amounts[choice]
+            elif choice == "5":
+                amount = float(input(" Enter custom amount: LKR "))
+            else:
+                print("\n [!] Invalid selection.\n")
+                self._pause()
+                return
+
+            self._animate_process("Processing & dispensing")
+            success, message, record = self.account.withdraw(amount)
+            if success:
+                print(" >>> Please collect your cash <<<\n")
+                self._print_receipt(record, message)
+            else:
+                print(f"\n [!] Transaction declined: {message}\n")
+        except ValueError:
+            print("\n [!] Invalid amount. Enter numbers only.\n")
+        self._pause()
+
+    # BALANCE INQUIRY
+
+    def showBalanceUI(self):
+        self._print_header("BALANCE INQUIRY")
+        print(f" Account Holder : {self.account.name}")
+        print(f" Account Number : {self.account.account_number}")
+        print(f" Checked At     : {self._current_time()}")
+        print("-" * self.WIDTH)
+        print(f" Available Bal. : LKR {self.account.balance:,.2f}")
+        print("=" * self.WIDTH + "\n")
+        self._pause()
+
+    # TRANSACTION HISTORY
+
+    def showTransactionsUI(self):
+        self._print_header("MINI STATEMENT")
+        if not self.account.transactions:
+            print(f"{'No transactions recorded yet.':^{self.WIDTH}}")
+        else:
+            print(f" {'Date & Time':<19} {'Type':<10} {'Amount':>11} {'Balance':>11}")
+            print("-" * self.WIDTH)
+            for txn in self.account.transactions:
+                sign = "-" if txn["type"] == "WITHDRAWAL" else "+"
+                amount = f"{sign}{txn['amount']:,.0f}"
+                balance = f"{txn['balance']:,.0f}"
+                print(f" {txn['time']:<19} {txn['type']:<10} {amount:>11} {balance:>11}")
+
+        print("-" * self.WIDTH)
+        print(f" Current Balance: LKR {self.account.balance:,.2f}")
+        print("=" * self.WIDTH + "\n")
+        self._pause()
+
+    # MAIN ATM MENU
+
+    def start(self):
+        while True:
+            self._print_header(f"WELCOME, {self.account.name.upper()}")
+            print(f" Account Number: {self.account.account_number}")
+            print("\n [1] Deposit Cash")
+            print(" [2] Withdraw Cash")
+            print(" [3] Check Balance")
+            print(" [4] View Transactions")
+            print(" [5] Exit & Eject Card")
+            print("-" * self.WIDTH)
+
+            choice = input(" Select an option (1-5): ").strip()
+
+            if choice == "1":
+                self.depositUI()
+            elif choice == "2":
+                self.withdrawUI()
+            elif choice == "3":
+                self.showBalanceUI()
+            elif choice == "4":
+                self.showTransactionsUI()
+            elif choice == "5":
+                self._animate_process("Ejecting card")
+                print(" Thank you for banking with City National ATM.")
+                print(" Goodbye!\n")
+                break
+            else:
+                print("\n [!] Invalid option. Choose 1 to 5.\n")
 
 
 def login():
@@ -89,7 +248,7 @@ def login():
         entered_pin = input(" Enter your 4-digit PIN: ").strip()
 
         if account.verify_pin(entered_pin):
-            print("\n [OK] Account verified successfully.")
+            print("\n Account verified successfully.")
             time.sleep(0.5)
             return account
         else:
