@@ -47,7 +47,7 @@ class BankAccount:
         if amount>self.balance:
             return False,"Insufficient Balance.", None
         if self.daily_withdraw +amount > self.daily_limit:
-            return False,f"Exceeds daily limit of LKR {self.DAILY_LIMIT:,.0f}.", None
+            return False,f"Exceeds daily limit of LKR {self.daily_limit:,.0f}.", None
         else:
             self.daily_withdraw+=amount
             self.balance-=amount
